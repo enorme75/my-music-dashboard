@@ -3,6 +3,7 @@ import { t } from "./i18n.js";
 import { formatTimestampDate } from "./dates.js";
 import { escapeAttribute, escapeHTML, installImageFallbacks, safeImageUrl } from "./dom.js";
 import { playButtonHtml, playAlbumButtonHtml } from "./player.js";
+import { renderYearlyChart } from "./charts.js";
 
 let currentAlbum = null;
 let loadId = 0;
@@ -28,6 +29,8 @@ function showLoadingState() {
 
   const playButton = document.getElementById("album-play-btn");
   if (playButton) playButton.innerHTML = "";
+
+  document.getElementById("album-yearly-card")?.classList.add("d-none");
 
   const image = document.getElementById("album-image");
   if (image) image.src = "/images/cover-placeholder.svg";
@@ -247,6 +250,13 @@ function renderAlbumPage(data) {
   }
 
   renderTracks(data);
+
+  const yearlyCard = document.getElementById("album-yearly-card");
+  if (yearlyCard) {
+    const series = Array.isArray(data.playsPerYear) ? data.playsPerYear : [];
+    yearlyCard.classList.toggle("d-none", series.length === 0);
+    if (series.length) renderYearlyChart(series, "album-yearly-chart");
+  }
 }
 
 // The API answers instantly with a DB-only page (enriching: true) and fills

@@ -35,11 +35,23 @@ const getAlbumTracks = db.prepare(`
   ORDER BY plays DESC
 `);
 
+const getAlbumPlaysPerYear = db.prepare(`
+  SELECT
+    strftime('%Y', played_at, 'unixepoch') AS year,
+    COUNT(*) AS plays
+  FROM scrobbles
+  WHERE (${ARTIST_COLUMN} = ? COLLATE NOCASE OR artist = ? COLLATE NOCASE)
+    AND album = ? COLLATE NOCASE
+  GROUP BY year
+  ORDER BY year
+`);
+
 async function buildAlbumPage(artist, album) {
   const stats = getAlbumStats.get(artist, artist, album);
   if (!stats || stats.plays === 0) return null;
 
   const tracks = getAlbumTracks.all(artist, artist, album);
+  const playsPerYear = getAlbumPlaysPerYear.all(artist, artist, album);
   const [cover, year, discogs, albumTracks] = await Promise.all([
     ensureAlbumCover(artist, album).catch(() => null),
     ensureAlbumYear(artist, album),
@@ -54,6 +66,7 @@ async function buildAlbumPage(artist, album) {
     firstPlay: stats.firstPlay,
     lastPlay: stats.lastPlay,
     uniqueTracks: stats.uniqueTracks,
+    playsPerYear,
     image: cover || stats.album_image || null,
     year: year || null,
     url: getAlbumUrl(artist, album, stats.release_mbid),
@@ -79,6 +92,7 @@ function buildFastAlbumPage(artist, album) {
   if (!stats || stats.plays === 0) return null;
 
   const tracks = getAlbumTracks.all(artist, artist, album);
+  const playsPerYear = getAlbumPlaysPerYear.all(artist, artist, album);
   const cachedCover = getCachedAlbumCover(artist, album);
   const year = getCachedAlbumYear(artist, album);
   const discogs = getCachedDiscogsLink("album", artist, album);
@@ -92,6 +106,7 @@ function buildFastAlbumPage(artist, album) {
     firstPlay: stats.firstPlay,
     lastPlay: stats.lastPlay,
     uniqueTracks: stats.uniqueTracks,
+    playsPerYear,
     image,
     year: year || null,
     url: getAlbumUrl(artist, album, stats.release_mbid),

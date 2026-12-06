@@ -3,6 +3,7 @@ import { t } from "./i18n.js";
 import { formatTimestampDate, formatTimestampDateTime } from "./dates.js";
 import { escapeAttribute, escapeHTML, installImageFallbacks, safeImageUrl } from "./dom.js";
 import { playButtonHtml } from "./player.js";
+import { renderYearlyChart } from "./charts.js";
 
 let currentTrack = null;
 let loadId = 0;
@@ -31,6 +32,8 @@ function showLoadingState() {
 
   const playSlot = document.getElementById("track-play-btn");
   if (playSlot) playSlot.innerHTML = "";
+
+  document.getElementById("track-yearly-card")?.classList.add("d-none");
 
   const image = document.getElementById("track-image");
   if (image) image.src = "/images/cover-placeholder.svg";
@@ -129,6 +132,13 @@ function renderTrackPage(data) {
   if (playSlot) playSlot.innerHTML = playButtonHtml(data.artist, data.track, { large: true });
 
   renderScrobbles(data);
+
+  const yearlyCard = document.getElementById("track-yearly-card");
+  if (yearlyCard) {
+    const series = Array.isArray(data.playsPerYear) ? data.playsPerYear : [];
+    yearlyCard.classList.toggle("d-none", series.length === 0);
+    if (series.length) renderYearlyChart(series, "track-yearly-chart");
+  }
 }
 
 export async function loadTrack(artist, track) {

@@ -68,6 +68,17 @@ const getTrackScrobbles = db.prepare(`
   LIMIT ? OFFSET ?
 `);
 
+const getTrackPlaysPerYear = db.prepare(`
+  SELECT
+    strftime('%Y', played_at, 'unixepoch') AS year,
+    COUNT(*) AS plays
+  FROM scrobbles
+  WHERE (${ARTIST_COLUMN} = ? COLLATE NOCASE OR artist = ? COLLATE NOCASE)
+    AND track = ? COLLATE NOCASE
+  GROUP BY year
+  ORDER BY year
+`);
+
 async function buildTrackPage(artist, track) {
   const stats = getTrackStats.get(artist, artist, track);
   if (!stats || stats.plays === 0) return null;
@@ -85,6 +96,7 @@ async function buildTrackPage(artist, track) {
   ]);
 
   const scrobbles = getTrackScrobbles.all(artist, artist, track, SCROBBLE_LIMIT, 0);
+  const playsPerYear = getTrackPlaysPerYear.all(artist, artist, track);
   const mbids = getTrackMbids.get(artist, artist, track) || {};
 
   return {
@@ -93,6 +105,7 @@ async function buildTrackPage(artist, track) {
     plays: stats.plays,
     firstPlay: stats.firstPlay,
     lastPlay: stats.lastPlay,
+    playsPerYear,
     artistRank: rank,
     album: mainAlbum?.album || null,
     albumUrl: mainAlbum ? getAlbumUrl(artist, mainAlbum.album, mainAlbum.release_mbid) : null,

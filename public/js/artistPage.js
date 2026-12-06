@@ -4,6 +4,7 @@ import { formatTimestampDate } from "./dates.js";
 import { escapeAttribute, escapeHTML, installImageFallbacks, safeImageUrl } from "./dom.js";
 import { playButtonHtml } from "./player.js";
 import { openTextOverlay } from "./lightbox.js";
+import { renderYearlyChart } from "./charts.js";
 
 let currentArtist = null;
 let loadId = 0;
@@ -31,6 +32,8 @@ function showLoadingState() {
   if (loadingBio) loadingBio.classList.remove("clamped");
   const loadingBioMore = document.getElementById("artist-bio-more");
   if (loadingBioMore) loadingBioMore.hidden = true;
+
+  document.getElementById("artist-yearly-card")?.classList.add("d-none");
 
   const image = document.getElementById("artist-image");
   if (image) image.src = "/images/artist-placeholder.png";
@@ -174,6 +177,13 @@ function renderArtist(data) {
 
   renderTopTracks(data);
   renderAlbums(data);
+
+  const yearlyCard = document.getElementById("artist-yearly-card");
+  if (yearlyCard) {
+    const series = Array.isArray(data.playsPerYear) ? data.playsPerYear : [];
+    yearlyCard.classList.toggle("d-none", series.length === 0);
+    if (series.length) renderYearlyChart(series, "artist-yearly-chart");
+  }
 }
 
 // The API answers instantly with a DB-only page (enriching: true) and fills

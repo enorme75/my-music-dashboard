@@ -1480,6 +1480,10 @@ strong {
     width: 100%;
 }
 
+.detail-chart-container {
+    height: 300px;
+}
+
 
 .cover-wrapper {
   position: relative;
