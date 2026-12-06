@@ -2,6 +2,16 @@
 
 All notable changes to My Music Dashboard are documented in this file.
 
+## [3.3.0] - 2026-12-06 — graphe « Écoutes par année » sur les pages artiste / album / morceau
+
+### Added
+- **Carte « Écoutes par année » (diagramme en barres verticales) sur les 3 pages détail** : `#artist/:nom`, `#album/:artiste/:album`, `#track/:artiste/:titre`. Même rendu que le graphe annuel de la page Statistiques (`renderYearlyChart` réutilisé, titre i18n `dashboard.playsPerYear`).
+- **Backend** : nouveau champ `playsPerYear` (`strftime('%Y', played_at)` groupé par année, tout l'historique de l'entité) dans le payload de `GET /api/artist/:name`, `GET /api/album/:artist/:album` et `GET /api/track/:artist/:track` — services `src/services/artistPage.js` (chemins fast + enrichi), `albumPage.js` (idem) et `trackPage.js`.
+- **Front** : carte avec canvas dans chaque vue (`artist-yearly-card`, `album-yearly-card`, `track-yearly-card`), masquée au chargement et affichée uniquement si des données existent ; conteneur `.detail-chart-container` à 300 px.
+
+### Tests
+- 127/127 OK, `npm run check` OK (117 fichiers). Vérifié en live sur la vraie base : The Beatles → 17 années (2006–2026, somme = 1 334 écoutes), « Everything Harmony » → 2023–2026, « 1901 » (Phoenix) → 2009–2024 ; HTML servi contient les 6 nouveaux marqueurs.
+
 ## [3.2.5] - 2026-11-27 — toilettage unifié des pages « Voir tout » (listes albums/artistes/morceaux)
 
 ### Changed
