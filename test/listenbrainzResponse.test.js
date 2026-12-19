@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { assertListenBrainzResponse } = require("../src/utils/listenbrainzResponse");
+const { assertListenBrainzResponse, assertListensPayload } = require("../src/utils/listenbrainzResponse");
 
 test("accepts successful ListenBrainz responses and 204 as empty", () => {
   const data = { payload: { listens: [] } };
@@ -43,4 +43,43 @@ test("does not mark permanent ListenBrainz errors as retryable", () => {
     () => assertListenBrainzResponse(400, { code: 400, error: "Invalid range: bogus" }),
     error => error.response === undefined
   );
+});
+
+test("rejects 2xx responses with a non-JSON body (LB busy page served as HTTP 200)", () => {
+  // The observed failure mode: LB serves HTML with status 200, axios hands
+  // over a raw string, and callers used to read it as "no listens" — the sync
+  // walk then stopped early while reporting success.
+  for (const body of ["<html>busy</html>", "", null, undefined]) {
+    assert.throws(
+      () => assertListenBrainzResponse(200, body),
+      error => {
+        assert.equal(error.name, "ListenBrainzApiError");
+        assert.equal(error.response.status, 502); // retryable by fetchWithRetry
+        return true;
+      }
+    );
+  }
+});
+
+test("assertListensPayload validates the payload shape", () => {
+  const payload = { count: 2, listens: [{ listened_at: 1 }, { listened_at: 2 }] };
+  assert.equal(assertListensPayload({ payload }), payload);
+  assert.deepEqual(assertListensPayload({ payload: { count: 0, listens: [] } }), { count: 0, listens: [] });
+
+  // Empty bodies (204 no-content) stay legitimate "no data".
+  assert.equal(assertListensPayload(null), null);
+  assert.equal(assertListensPayload(""), null);
+  assert.equal(assertListensPayload(undefined), null);
+
+  // Malformed 2xx bodies throw a retryable error instead of reading as empty.
+  for (const body of [{}, { payload: null }, { payload: {} }, { payload: { listens: "nope" } }, "<html>busy</html>"]) {
+    assert.throws(
+      () => assertListensPayload(body),
+      error => {
+        assert.equal(error.name, "ListenBrainzApiError");
+        assert.equal(error.response.status, 502);
+        return true;
+      }
+    );
+  }
 });

@@ -2,6 +2,15 @@
 
 All notable changes to My Music Dashboard are documented in this file.
 
+## [3.4.1] - 2026-12-19 — fix sync : une réponse LB malformée ne stoppe plus la sync en faux succès
+
+### Fixed
+- **Sync silencieusement tronquée** : ListenBrainz sert parfois sa page d'erreur en **HTTP 200 avec un corps non-JSON**. `assertListenBrainzResponse` laissait passer tout 2xx sans valider la forme, axios transmettait la chaîne HTML brute, et `getListens` retombait silencieusement sur `{ listens: [] }` — la boucle de sync lisait ce batch vide comme « fin de l'historique », s'arrêtait prématurément et **reportait un succès** (checkpoint supprimé). Observé en production : une sync full NAS arrêtée à ~80 000 écoutes sur 230 000, et des syncs incrémentales « 0 nouveaux » qui laissaient la base figée pendant des semaines.
+- **Correctif** : `assertListenBrainzResponse` lève une erreur **retryable** (502) sur tout 2xx au corps non-objet ; nouveau `assertListensPayload` (`src/utils/listenbrainzResponse.js`) qui lève une erreur retryable sur tout payload `/listens` sans tableau `listens`, branché dans `getListens`. Une page flaky est maintenant retried avec backoff ; si LB reste en panne, la sync **échoue bruyamment** et le cron reprend automatiquement au curseur sauvegardé (fix curseur de la 3.4.0) — plus jamais de faux succès silencieux. Les corps vides légitimes (204 no-content) restent traités comme « pas de données ».
+
+### Tests
+- 141/141 OK, `npm run check` OK (122 fichiers). Chemin nominal vérifié contre l'API LB réelle ; reproductibilité du cas non-JSON couverte par les nouveaux tests de `test/listenbrainzResponse.test.js`.
+
 ## [3.4.0] - 2026-12-19 — tops albums groupés par release MusicBrainz + rattrapage des albums manquants
 
 ### Added

@@ -4,7 +4,7 @@ const axios = require("axios");
 
 const { version: APP_VERSION } = require("../../package.json");
 const { fetchWithRetry } = require("./fetchRetry");
-const { assertListenBrainzResponse } = require("./listenbrainzResponse");
+const { assertListenBrainzResponse, assertListensPayload } = require("./listenbrainzResponse");
 
 const API_URL = String(process.env.LISTENBRAINZ_API_URL || "https://api.listenbrainz.org/1")
   .replace(/\/+$/, "");
@@ -89,7 +89,9 @@ async function getListens({ user, minTs = 0, maxTs = 0, count = MAX_LISTENS_PER_
   if (max > 0) params.max_ts = max;
 
   const data = await lbGet(`${userPath(username)}/listens`, params);
-  return data?.payload || { count: 0, listens: [] };
+  // A malformed 2xx must throw (retryable) rather than fall back to an empty
+  // list: the sync walk reads an empty batch as end-of-history.
+  return assertListensPayload(data) || { count: 0, listens: [] };
 }
 
 // Walks every listen inside [minTs, maxTs], page by page, newest first.
