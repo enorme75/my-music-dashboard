@@ -7,5 +7,6 @@
 pnpm-lock.yaml
 pnpm-workspace.yaml
 /DEV-NOTES.md
+/OPS.md
 
 .DS_Store
