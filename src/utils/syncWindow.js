@@ -11,6 +11,7 @@ function parseSyncCheckpoint(value) {
     const mode = checkpoint?.mode;
     const from = toNonNegativeInteger(checkpoint?.from);
     const to = toNonNegativeInteger(checkpoint?.to);
+    const cursor = toNonNegativeInteger(checkpoint?.cursor);
 
     if ((mode !== "full" && mode !== "incremental") || from === null || to === null) {
       return null;
@@ -18,7 +19,13 @@ function parseSyncCheckpoint(value) {
 
     if (from > to || (mode === "full" && from !== 0)) return null;
 
-    return { mode, from, to };
+    // A saved cursor must stay inside the window (it may sit one second below
+    // `from` once the walk has reached the bottom).
+    if (cursor !== null && (cursor > to || cursor < from - 1)) return null;
+
+    const parsed = { mode, from, to };
+    if (cursor !== null) parsed.cursor = cursor;
+    return parsed;
   } catch {
     return null;
   }

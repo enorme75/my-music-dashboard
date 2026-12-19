@@ -34,6 +34,7 @@ const { importScrobbleCSV } = require("./services/importScrobbleCSV");
 const { exportScrobbleCSV } = require("./services/exportScrobbleCSV");
 const { ensureTrackDuration } = require("./services/trackDurationCache");
 const { getTopList, TYPES: TOP_LIST_TYPES } = require("./services/topLists");
+const { ALBUM_GROUP_KEY, getTopAlbumRows } = require("./services/albumStats");
 const { getListenBrainzUserInfo } = require("./services/listenbrainz-user");
 const { getRemoteImage } = require("./services/remoteImageCache");
 const { getFriendsList, compareWithFriend } = require("./services/listenbrainz-friends");
@@ -439,20 +440,11 @@ app.get("/api/top-albums", asyncRoute(async (req, res) => {
   setNoStore(res);
   const filter = getActiveFilter(req.query);
 
-  const albums = db.prepare(`
-    SELECT
-      ${ARTIST_COLUMN} AS artist,
-      album,
-      MAX(NULLIF(album_image, '')) AS album_image,
-      COUNT(*) AS plays
-    FROM scrobbles
-    WHERE album IS NOT NULL
-      AND TRIM(album) != ''
-      ${filter.where ? `AND ${filter.where}` : ""}
-    GROUP BY ${ARTIST_KEY_COLUMN}, album
-    ORDER BY plays DESC
-    LIMIT 12
-  `).all(...filter.params);
+  const albums = getTopAlbumRows({
+    where: filter.where || "",
+    params: filter.params,
+    limit: 12
+  });
 
   const result = await mapWithConcurrency(albums, EXTERNAL_REQUEST_CONCURRENCY, async album => ({
     ...album,
@@ -742,10 +734,10 @@ app.get("/api/user-stats", asyncRoute(async (req, res) => {
         (
           SELECT COUNT(*)
           FROM (
-            SELECT ${ARTIST_KEY_COLUMN}, album
+            SELECT 1
             FROM scrobbles
             WHERE album IS NOT NULL AND TRIM(album) != ''
-            GROUP BY ${ARTIST_KEY_COLUMN}, album
+            GROUP BY ${ALBUM_GROUP_KEY}
           )
         ) AS uniqueAlbums,
         (

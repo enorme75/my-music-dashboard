@@ -277,8 +277,11 @@ async function runSync(options, lock) {
   });
   const isFullSync = window.mode === "full";
   const { mode, from, to, resumed } = window;
+  // Resume from the saved cursor when the previous run was interrupted
+  // mid-window; otherwise walk the window from its top.
+  let cursorMax = window.cursor ?? to;
 
-  setMetadata.run(CHECKPOINT_KEY, JSON.stringify({ mode, from, to }));
+  setMetadata.run(CHECKPOINT_KEY, JSON.stringify({ mode, from, to, cursor: cursorMax }));
 
   console.log(
     resumed
@@ -291,7 +294,6 @@ async function runSync(options, lock) {
   let totalInserted = 0;
   let totalSkipped = 0;
   let currentPage = 0;
-  let cursorMax = to;
   const startedAt = Date.now();
   const addedListens = [];
 
@@ -351,6 +353,11 @@ async function runSync(options, lock) {
 
       const oldest = Math.min(...batch.map(listen => Number(listen?.listened_at) || 0));
       cursorMax = oldest - 1;
+      // Persist the walk position so an interrupted sync resumes where it
+      // stopped instead of restarting from the top of the window.
+      if (cursorMax >= from) {
+        setMetadata.run(CHECKPOINT_KEY, JSON.stringify({ mode, from, to, cursor: cursorMax }));
+      }
       if (cursorMax < from) break;
 
       if (CONFIG.REQUEST_DELAY > 0) {

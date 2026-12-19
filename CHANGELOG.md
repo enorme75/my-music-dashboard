@@ -2,6 +2,19 @@
 
 All notable changes to My Music Dashboard are documented in this file.
 
+## [3.4.0] - 2026-12-19 — tops albums groupés par release MusicBrainz + rattrapage des albums manquants
+
+### Added
+- **Grouping des top albums par release MBID** (nouveau `src/services/albumStats.js`) : les écoutes mappées par ListenBrainz sont groupées par leur release MBID — la même sémantique que les stats ListenBrainz — avec repli sur le couple artiste+album pour les écoutes non mappées. Une seule ligne par album : les variantes d'édition (« MOTOMAMI » / « MOTOMAMI + », « Let It Be » / « Let It Be... Naked », « Pinkerton » / « Pinkerton [Deluxe Edition] ») fusionnent ; le nom affiché est la variante la plus fréquente. Branché sur le dashboard, les pages liste (`/api/top-list`), `/api/top-albums`, `/api/user-stats`, les images de share et les pages artiste.
+- **Résolution des albums manquants** (nouveau `src/services/releaseNameResolver.js`) : les scrobbles synchronisés sans tag album mais porteurs d'un release MBID retrouvent leur nom de release via MusicBrainz (cache persistant `release_names`, file 1 req/s de `musicbrainz.js` respectée, échecs ré-essayés après 24 h seulement). Alimenté par un cron horaire (`ALBUM_FILL_CRON`, défaut `17 * * * *`, batch `ALBUM_FILL_BATCH_SIZE=100`) et par le script one-shot `npm run albums:fill`.
+- **Sync reprenable** : le checkpoint de sync sauvegarde désormais le curseur de parcours (`cursor`) — une sync interrompue reprend où elle s'était arrêtée au lieu de repartir du haut de la fenêtre (`src/utils/syncWindow.js`, `src/sync.js`).
+
+### Fixed
+- **Base locale incomplète vs ListenBrainz** : l'import initial venait de Last.fm et la sync incrémentale ne remonte que les écoutes postérieures au checkpoint — les écoutes LB plus anciennes absentes de Last.fm n'entraient jamais. Une sync full (`npm run sync:full`) puis `npm run albums:fill` sont à lancer **une fois** sur les installations existantes pour rattraper l'historique.
+
+### Tests
+- 139/139 OK, `npm run check` OK (122 fichiers). Vérifié sur la base réelle : sync full (232 031 scrobbles, +6 500 récupérés), 816 release MBIDs résolus sans échec, orphelins sans album passés de 19 598 à 6 156, top 20 local aligné sur les stats LB (8 comptes exacts).
+
 ## [3.3.0] - 2026-12-06 — graphe « Écoutes par année » sur les pages artiste / album / morceau
 
 ### Added

@@ -85,6 +85,18 @@ db.prepare(`
   )
 `).run();
 
+// Canonical release titles resolved from MusicBrainz, keyed by release MBID.
+// Used to fill scrobbles synced without an album tag (see
+// services/releaseNameResolver.js). name stays NULL for unresolved MBIDs so
+// failures are only retried after a delay.
+db.prepare(`
+  CREATE TABLE IF NOT EXISTS release_names (
+    release_mbid TEXT PRIMARY KEY,
+    name TEXT,
+    updated_at INTEGER
+  )
+`).run();
+
 db.prepare(`
   CREATE TABLE IF NOT EXISTS discogs_links (
     kind TEXT NOT NULL,

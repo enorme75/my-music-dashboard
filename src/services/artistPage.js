@@ -6,6 +6,7 @@ const { ensureArtistImage, getCachedArtistImage } = require("./artistImageCache"
 const { ensureAlbumCover, getCachedAlbumCover } = require("./albumCoverCache");
 const { ensureArtistInfo, getCachedArtistBio } = require("./artistInfoCache");
 const { ensureAlbumYear, getCachedAlbumYear } = require("./albumYearCache");
+const { getTopAlbumRows } = require("./albumStats");
 const { ensureDiscogsArtistLink, getCachedDiscogsLink } = require("./discogsCache");
 const { getReleaseCoverUrl } = require("../utils/coverArtArchive");
 const { peekDashboardCache, setDashboardCacheEntry } = require("./dashboardCache");
@@ -39,21 +40,21 @@ const getArtistTopTracks = db.prepare(`
   LIMIT 10
 `);
 
-const getArtistAlbums = db.prepare(`
-  SELECT
-    album,
-    MAX(NULLIF(album_image, '')) AS album_image,
-    MAX(release_mbid) AS release_mbid,
-    COUNT(*) AS plays,
-    MIN(played_at) AS firstPlay
-  FROM scrobbles
-  WHERE (${ARTIST_COLUMN} = ? COLLATE NOCASE OR artist = ? COLLATE NOCASE)
-    AND album IS NOT NULL
-    AND TRIM(album) != ''
-  GROUP BY album
-  ORDER BY plays DESC
-  LIMIT 24
-`);
+// Albums of the artist, grouped like every top-albums surface (release MBID
+// first, text fallback) so counts stay consistent across pages.
+function getArtistAlbumRows(artist) {
+  return getTopAlbumRows({
+    where: `(${ARTIST_COLUMN} = ? COLLATE NOCASE OR artist = ? COLLATE NOCASE)`,
+    params: [artist, artist],
+    limit: 24
+  }).map(row => ({
+    album: row.album,
+    album_image: row.album_image,
+    release_mbid: row.release_mbid,
+    plays: row.plays,
+    firstPlay: row.first_play
+  }));
+}
 
 const getArtistPlaysPerYear = db.prepare(`
   SELECT
@@ -70,7 +71,7 @@ async function buildArtistPage(artist, lang) {
   if (!stats || stats.plays === 0) return null;
 
   const topTracks = getArtistTopTracks.all(artist, artist);
-  const albums = getArtistAlbums.all(artist, artist);
+  const albums = getArtistAlbumRows(artist);
   const playsPerYear = getArtistPlaysPerYear.all(artist, artist);
 
   const [image, info, discogs, enrichedAlbums] = await Promise.all([
@@ -126,7 +127,7 @@ function buildFastArtistPage(artist, lang) {
   if (!stats || stats.plays === 0) return null;
 
   const topTracks = getArtistTopTracks.all(artist, artist);
-  const albums = getArtistAlbums.all(artist, artist);
+  const albums = getArtistAlbumRows(artist);
   const playsPerYear = getArtistPlaysPerYear.all(artist, artist);
   const info = getCachedArtistBio(artist);
   const image = getCachedArtistImage(artist);

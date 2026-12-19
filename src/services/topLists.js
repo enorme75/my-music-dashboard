@@ -5,6 +5,7 @@
 const db = require("../db");
 const { ARTIST_COLUMN, ARTIST_KEY_COLUMN } = require("../utils/artistName");
 const { getAlbumUrl, getArtistUrl, getTrackUrl } = require("../utils/listenbrainzUrl");
+const { buildTopAlbumsQuery } = require("./albumStats");
 const { ensureArtistImage, getCachedArtistImage, rememberArtistImage } = require("./artistImageCache");
 const { ensureAlbumCover, getCachedAlbumCover, rememberAlbumCover } = require("./albumCoverCache");
 const { mapWithConcurrency } = require("../utils/mapWithConcurrency");
@@ -25,16 +26,10 @@ const TYPES = {
     groupBy: ARTIST_KEY_COLUMN,
     url: row => getArtistUrl(row.artist, row.artist_mbid)
   },
+  // Album rows come from albumStats (release MBID grouping): the flat
+  // select/groupBy shape below cannot express it, only the URL builder is
+  // kept here.
   albums: {
-    select: `
-      ${ARTIST_COLUMN} AS artist,
-      album,
-      MAX(release_mbid) AS release_mbid,
-      MAX(NULLIF(album_image, '')) AS album_image,
-      COUNT(*) AS plays
-    `,
-    where: "album IS NOT NULL AND TRIM(album) != ''",
-    groupBy: `${ARTIST_KEY_COLUMN}, album`,
     url: row => getAlbumUrl(row.artist, row.album, row.release_mbid)
   },
   tracks: {
@@ -79,6 +74,22 @@ function buildTopListQuery(type, filter = {}, { limit, offset } = {}, artist = n
 
   const where = whereParts.length ? `WHERE ${whereParts.join(" AND ")}` : "";
   const base = `FROM scrobbles ${where}`;
+
+  if (type === "albums") {
+    const query = buildTopAlbumsQuery({
+      where: whereParts.join(" AND "),
+      params,
+      limit,
+      offset,
+      orderBy: "plays DESC, artist COLLATE NOCASE"
+    });
+    return {
+      countSql: query.countSql,
+      countParams: query.countParams,
+      rowsSql: query.rowsSql,
+      rowsParams: query.rowsParams
+    };
+  }
 
   return {
     countSql: `SELECT COUNT(*) AS total FROM (SELECT 1 ${base} GROUP BY ${config.groupBy})`,

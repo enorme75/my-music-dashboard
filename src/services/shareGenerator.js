@@ -5,6 +5,7 @@ const { ARTIST_COLUMN, ARTIST_KEY_COLUMN } = require("../utils/artistName");
 const { ensureAlbumCover } = require("./albumCoverCache");
 const { ensureArtistImage } = require("./artistImageCache");
 const { ensureTrackCover } = require("./trackCoverCache");
+const { getTopAlbumRows } = require("./albumStats");
 const { getListenBrainzUserInfo } = require("./listenbrainz-user");
 const { loadShareImage } = require("./shareImageLoader");
 const { mapWithConcurrency } = require("../utils/mapWithConcurrency");
@@ -79,20 +80,16 @@ function queryShareData(start, types, limits) {
   const data = {};
 
   if (types.includes("albums")) {
-    data.albums = db.prepare(`
-      SELECT
-        album,
-        ${ARTIST_COLUMN} AS artist,
-        MAX(NULLIF(album_image, '')) AS album_image,
-        COUNT(*) AS play_count
-      FROM scrobbles
-      WHERE played_at >= ?
-        AND album IS NOT NULL
-        AND TRIM(album) != ''
-      GROUP BY album, ${ARTIST_KEY_COLUMN}
-      ORDER BY play_count DESC
-      LIMIT ?
-    `).all(start, limits.albums);
+    data.albums = getTopAlbumRows({
+      where: "played_at >= ?",
+      params: [start],
+      limit: limits.albums
+    }).map(row => ({
+      album: row.album,
+      artist: row.artist,
+      album_image: row.album_image,
+      play_count: row.plays
+    }));
   }
 
   if (types.includes("artists")) {

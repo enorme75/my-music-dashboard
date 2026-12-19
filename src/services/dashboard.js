@@ -8,6 +8,7 @@ const { mapWithConcurrency } = require("../utils/mapWithConcurrency");
 const { ensureAlbumCover } = require("./albumCoverCache");
 const { ensureArtistImage } = require("./artistImageCache");
 const { ensureTrackDuration } = require("./trackDurationCache");
+const { getTopAlbumRows: queryTopAlbumRows } = require("./albumStats");
 const { withDashboardCache } = require("./dashboardCache");
 
 const AVG_TRACK_SECONDS = 180;
@@ -112,22 +113,13 @@ function getTopArtistRows(filter) {
 }
 
 function getTopAlbumRows(filter) {
-  return db.prepare(`
-    SELECT
-      ${ARTIST_COLUMN} AS artist,
-      album,
-      MAX(NULLIF(album_image, '')) AS album_image,
-      MAX(artist_mbid) AS artist_mbid,
-      MAX(release_mbid) AS release_mbid,
-      COUNT(*) AS plays
-    FROM scrobbles
-    WHERE album IS NOT NULL
-      AND TRIM(album) != ''
-      ${filter.where ? `AND ${filter.where}` : ""}
-    GROUP BY ${ARTIST_KEY_COLUMN}, album
-    ORDER BY plays DESC
-    LIMIT 12
-  `).all(...filter.params);
+  // Grouping (release MBID first, text fallback) is shared with the other
+  // top-albums surfaces via albumStats.
+  return queryTopAlbumRows({
+    where: filter.where || "",
+    params: filter.params,
+    limit: 12
+  });
 }
 
 function getTopTrackRows(filter) {

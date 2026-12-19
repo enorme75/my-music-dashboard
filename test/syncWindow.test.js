@@ -68,3 +68,40 @@ test("rejects malformed checkpoints", () => {
   assert.equal(parseSyncCheckpoint({ mode: "full", from: 1, to: 2 }), null);
   assert.equal(parseSyncCheckpoint({ mode: "incremental", from: 3, to: 2 }), null);
 });
+
+test("checkpoint round-trips the walk cursor", () => {
+  assert.deepEqual(
+    parseSyncCheckpoint({ mode: "full", from: 0, to: 200000, cursor: 150000 }),
+    { mode: "full", from: 0, to: 200000, cursor: 150000 }
+  );
+  // Old checkpoints without a cursor still parse.
+  assert.deepEqual(
+    parseSyncCheckpoint({ mode: "full", from: 0, to: 200000 }),
+    { mode: "full", from: 0, to: 200000 }
+  );
+});
+
+test("rejects a cursor outside the window", () => {
+  assert.equal(parseSyncCheckpoint({ mode: "full", from: 0, to: 200000, cursor: 200001 }), null);
+  assert.equal(parseSyncCheckpoint({ mode: "incremental", from: 100, to: 200000, cursor: 98 }), null);
+  // One second below `from` is allowed: the walk has reached the bottom.
+  assert.deepEqual(
+    parseSyncCheckpoint({ mode: "incremental", from: 100, to: 200000, cursor: 99 }),
+    { mode: "incremental", from: 100, to: 200000, cursor: 99 }
+  );
+});
+
+test("resumes from the saved cursor", () => {
+  assert.deepEqual(resolveSyncWindow({
+    currentTimestamp: 300000,
+    lastPlayedAt: 290000,
+    overlapSeconds: 86400,
+    checkpoint: { mode: "full", from: 0, to: 200000, cursor: 150000 }
+  }), {
+    mode: "full",
+    from: 0,
+    to: 200000,
+    cursor: 150000,
+    resumed: true
+  });
+});
